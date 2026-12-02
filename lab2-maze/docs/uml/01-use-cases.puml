@@ -1,0 +1,31 @@
+@startuml
+!theme plain
+skinparam defaultFontName DejaVu Sans
+skinparam ArrowColor #536764
+skinparam usecaseBackgroundColor #edf7f3
+skinparam usecaseBorderColor #52746e
+left to right direction
+actor "Пользователь" as User
+rectangle "Акведук" {
+  usecase "Сгенерировать поле\nпо заданным размерам" as Generate
+  usecase "Изменить схему\nкистью" as Edit
+  usecase "Задать награды\nи число эпизодов" as Configure
+  usecase "Сделать ручной ход" as Manual
+  usecase "Обучить агента" as Learn
+  usecase "Проверить достижимость\nцели" as Check
+  usecase "Остановить обучение" as Stop
+  usecase "Воспроизвести найденный\nмаршрут" as Replay
+  usecase "Получить подкрепление\nи увидеть сумму" as Feedback
+}
+User --> Generate
+User --> Edit
+User --> Configure
+User --> Manual
+User --> Learn
+User --> Stop
+User --> Replay
+Learn ..> Check : <<include>>
+Manual ..> Feedback : <<include>>
+Replay ..> Feedback : <<include>>
+Stop ..> Learn : <<extend>>
+@enduml

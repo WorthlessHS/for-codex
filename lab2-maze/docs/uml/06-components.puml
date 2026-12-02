@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam defaultFontName DejaVu Sans
+skinparam componentStyle uml2
+skinparam componentBackgroundColor #edf7f3
+skinparam componentBorderColor #52746e
+skinparam ArrowColor #536764
+package "aqueduct-1.0.jar" {
+  component "Оконное приложение\nMazeWindow, MazeCanvas" as UI
+  component "Обучение\nQTrainer" as Learn
+  component "Модель поля и среды\nMaze, MazeRun, Direction, Tile, Rewards" as Model
+  UI ..> Learn : train / Progress / Result
+  UI ..> Model : редактирование / ручные ходы / показ
+  Learn ..> Model : переходы и подкрепления
+}
+package "JDK 21" {
+  component "java.desktop / Swing и Java 2D" as Swing
+  component "java.base" as Base
+}
+UI ..> Swing
+Learn ..> Base
+Model ..> Base
+@enduml

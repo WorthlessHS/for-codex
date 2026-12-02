@@ -1,0 +1,39 @@
+@startuml
+!theme plain
+skinparam defaultFontName DejaVu Sans
+skinparam participantBackgroundColor #edf7f3
+skinparam participantBorderColor #52746e
+skinparam sequenceArrowColor #536764
+autonumber
+actor "Пользователь" as U
+participant "MazeWindow\nпоток Swing" as W
+participant "SwingWorker\nфоновая задача" as B
+participant QTrainer as Q
+participant "MazeRun\nсреда обучения" as R
+participant "MazeRun\nсреда просмотра" as V
+U -> W : Нажать «Обучить»
+W -> B : execute()
+B -> Q : train(копия схемы, награды, N)
+loop Каждый эпизод
+  Q -> R : reset()
+  loop Пока есть шаги и сыр не найден
+    Q -> R : step(направление)
+    R --> Q : Step(откуда, куда, награда, событие)
+    Q -> Q : Обновить Q-оценку
+  end
+  opt Наступил момент обновить экран
+    Q -> B : publish(Progress)
+    B -->> W : process(Progress)
+  end
+end
+Q --> B : Result
+B -->> W : done(), получить результат
+opt Найден успешный маршрут
+  U -> W : Нажать «Показать маршрут»
+  loop Действия в сохранённом порядке
+    W -> V : step(очередное направление)
+    V --> W : Step и текущая сумма
+    W -> W : Обновить поле и счётчики
+  end
+end
+@enduml

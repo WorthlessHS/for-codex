@@ -1,0 +1,78 @@
+@startuml
+!theme plain
+skinparam defaultFontName DejaVu Sans
+skinparam classBackgroundColor #edf7f3
+skinparam classBorderColor #52746e
+skinparam ArrowColor #536764
+hide empty members
+class MazeWindow {
+  - maze : Maze
+  - run : MazeRun
+  - route : Direction[]
+  - startTraining(count : int)
+  - advanceReplay()
+}
+class MazeCanvas {
+  - trail : BitSet
+  ~ reset(maze : Maze, run : MazeRun)
+  ~ showStep(step : Step)
+}
+class QTrainer {
+  ~ train(maze, rewards, episodes, seed, progress, cancelled) : Result
+  - distancesToGoal(maze : Maze) : int[]
+}
+class "QTrainer.Result" as Result <<record>> {
+  + score : long
+  + actions : Direction[]
+}
+class MazeRun {
+  - cell : int
+  - score : long
+  - consumed : BitSet
+  ~ step(direction : Direction) : Step
+  ~ reset()
+}
+class "MazeRun.Step" as Step <<record>> {
+  + from : int
+  + to : int
+  + reward : int
+  + event : Event
+}
+class Maze {
+  - tiles : Tile[]
+  - start : int
+  - goal : int
+  {static} ~ generate(rows, columns, random) : Maze
+  ~ paint(cell : int, tile : Tile) : boolean
+  ~ neighbor(cell : int, direction : Direction) : int
+}
+class Rewards <<record>> {
+  + cheese : int
+  + water : int
+  + shock : int
+}
+enum Tile {
+  FLOOR
+  WALL
+  WATER
+  SHOCK
+}
+enum Direction {
+  NORTH
+  EAST
+  SOUTH
+  WEST
+}
+MazeWindow *-- MazeCanvas
+MazeWindow --> MazeRun
+MazeWindow ..> QTrainer : запускает
+MazeCanvas --> MazeRun : отображает
+QTrainer ..> MazeRun : создаёт
+QTrainer ..> Result : возвращает
+Result --> Direction
+MazeRun --> Maze
+MazeRun --> Rewards
+MazeRun ..> Step : возвращает
+Maze --> Tile
+Maze ..> Direction
+@enduml
