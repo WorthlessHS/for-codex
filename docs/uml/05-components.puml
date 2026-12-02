@@ -1,18 +1,38 @@
 @startuml
 skinparam defaultFontName DejaVu Sans
 skinparam shadowing false
+skinparam componentStyle uml2
+skinparam dpi 160
 top to bottom direction
-component "Консольный интерфейс\nConsoleMain" as Console
-component "Оконный интерфейс\nMain" as Window
-component "Ядро симуляции\nSimulation, Scenario, Environment, Agent" as Model
-component "JavaFX Controls" as JavaFX
-package "Ресурсы" {
-    artifact "style.css" as CSS
-    artifact "images/*.png" as Images
+
+package "Приложение «Искусственная жизнь»" {
+    component "JavaFX UI" as UI
+    component "Консоль\nConsoleMain" as Console
+    component "Main" as Main
+    component "Таймер симуляции\nJavaFX Timeline" as Timer
+    component "Simulation" as Simulation
+    component "Environment" as Environment
+    component "Agent" as Agent
+    component "Animal" as Animal
+    component "Plant" as Plant
+    component "Herbivore" as Herbivore
+    component "Predator" as Predator
+
+    UI -down-> Main : команды пользователя
+    Main -right-> Timer : запуск и остановка
+    Timer ..> Main : событие следующего хода
+    Main -down-> Simulation : новый запуск
+    Console -down-> Simulation : выбор сценария
+    Simulation -down-> Environment : создаёт и заселяет поле
+    Main ..> Environment : выполняет ход
+    Console ..> Environment : выполняет ход
+    Environment -down-> Agent : вызывает act()
+    Agent <|-down- Animal
+    Agent <|-down- Plant
+    Animal <|-down- Herbivore
+    Animal <|-down- Predator
+    Herbivore ..> Plant : поедание
+    Herbivore ..> Predator : избегание
+    Predator ..> Herbivore : охота
 }
-Console ..> Model
-Window ..> Model
-Window ..> JavaFX
-Window ..> CSS
-Window ..> Images
 @enduml
