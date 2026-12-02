@@ -7,19 +7,16 @@ public class Environment {
     private final int width;
     private final int height;
     private final Agent[][] grid;
-    private final Random random;
-    private final long seed;
+    private final Random random = new Random();
     private int turn;
 
-    public Environment(int width, int height, long seed) {
+    public Environment(int width, int height) {
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("Размеры поля должны быть положительными.");
         }
         this.width = width;
         this.height = height;
-        this.seed = seed;
         grid = new Agent[height][width];
-        random = new Random(seed);
     }
 
     public int getWidth() {
@@ -32,10 +29,6 @@ public class Environment {
 
     public int getTurn() {
         return turn;
-    }
-
-    public long getSeed() {
-        return seed;
     }
 
     public Agent getAgent(int x, int y) {

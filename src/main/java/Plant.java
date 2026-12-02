@@ -7,11 +7,15 @@ public class Plant extends Agent {
     private final int growth;
 
     public Plant(int x, int y) {
-        this(x, y, GROWTH);
+        this(x, y, INITIAL_ENERGY, GROWTH);
     }
 
     Plant(int x, int y, int growth) {
-        super(x, y, INITIAL_ENERGY);
+        this(x, y, INITIAL_ENERGY, growth);
+    }
+
+    Plant(int x, int y, int energy, int growth) {
+        super(x, y, energy);
         this.growth = growth;
     }
 
@@ -25,7 +29,7 @@ public class Plant extends Agent {
 
     @Override
     protected Agent createChild(int x, int y) {
-        return new Plant(x, y, growth);
+        return new Plant(x, y, INITIAL_ENERGY, growth);
     }
 
     @Override

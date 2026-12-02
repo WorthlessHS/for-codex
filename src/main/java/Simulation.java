@@ -4,32 +4,14 @@ import java.util.List;
 public final class Simulation {
     public static final int WIDTH = 40;
     public static final int HEIGHT = 25;
-    public static final long DEFAULT_SEED = 42;
 
-    private static final int INITIAL_PLANTS = 300;
-    private static final int INITIAL_HERBIVORES = 60;
-    private static final int INITIAL_PREDATORS = 10;
-    private static final int LOW_ENERGY = 8;
-    private static final int DROUGHT_GROWTH = -3;
+    private static final int SCARCE_PREY_TURN_COST = 5;
 
     private Simulation() {
     }
 
-    public static Environment create(long seed) {
-        return create(Scenario.BALANCED, seed);
-    }
-
-    public static Environment create(Scenario scenario, long seed) {
-        Environment environment = new Environment(WIDTH, HEIGHT, seed);
-        if (scenario == Scenario.BALANCED) {
-            populateBalanced(environment);
-        } else {
-            populateDemonstration(environment, scenario);
-        }
-        return environment;
-    }
-
-    private static void populateBalanced(Environment environment) {
+    public static Environment create(Scenario scenario) {
+        Environment environment = new Environment(WIDTH, HEIGHT);
         List<Environment.Cell> cells = new ArrayList<>(WIDTH * HEIGHT);
         for (int y = 0; y < HEIGHT; y++) {
             for (int x = 0; x < WIDTH; x++) {
@@ -38,67 +20,62 @@ public final class Simulation {
         }
 
         environment.shuffle(cells);
-        int herbivoreStart = INITIAL_PLANTS;
-        int predatorStart = herbivoreStart + INITIAL_HERBIVORES;
-        for (int i = 0; i < predatorStart + INITIAL_PREDATORS; i++) {
+        int herbivoreStart = scenario.plants;
+        int predatorStart = herbivoreStart + scenario.herbivores;
+        for (int i = 0; i < predatorStart + scenario.predators; i++) {
             Environment.Cell cell = cells.get(i);
+            int x = cell.x();
+            int y = cell.y();
             Agent agent;
             if (i < herbivoreStart) {
-                agent = new Plant(cell.x(), cell.y());
+                agent = createPlant(environment, scenario, x, y);
             } else if (i < predatorStart) {
-                agent = new Herbivore(cell.x(), cell.y());
+                agent = scenario == Scenario.BALANCED
+                        ? new Herbivore(x, y) : new Herbivore(x, y, 22 + environment.randomIndex(15));
             } else {
-                agent = new Predator(cell.x(), cell.y());
+                agent = createPredator(environment, scenario, x, y);
             }
             environment.addAgent(agent);
         }
+        return environment;
     }
 
-    private static void populateDemonstration(Environment environment, Scenario scenario) {
-        // Растения занимают один участок. В сценариях голода вид начинает ход вдали от своей пищи.
-        for (int y = 18; y < 22; y++) {
-            for (int x = 3; x < 9; x++) {
-                Plant plant = scenario == Scenario.DROUGHT ? new Plant(x, y, DROUGHT_GROWTH) : new Plant(x, y);
-                environment.addAgent(plant);
-            }
-        }
-
-        Environment.Cell herbivoreCorner = switch (scenario) {
-            case HERBIVORE_FAMINE -> new Environment.Cell(33, 2);
-            case DROUGHT -> new Environment.Cell(18, 16);
-            default -> new Environment.Cell(4, 15);
+    private static Plant createPlant(Environment environment, Scenario scenario, int x, int y) {
+        return switch (scenario) {
+            case HERBIVORE_FAMINE -> new Plant(x, y, 0);
+            case DROUGHT -> new Plant(x, y, 30 + environment.randomIndex(31),
+                    -1 - environment.randomIndex(2));
+            default -> new Plant(x, y);
         };
-        for (int i = 0; i < 6; i++) {
-            int x = herbivoreCorner.x() + i % 3;
-            int y = herbivoreCorner.y() + i / 3;
-            Herbivore animal = scenario == Scenario.HERBIVORE_FAMINE
-                    ? new Herbivore(x, y, LOW_ENERGY) : new Herbivore(x, y);
-            environment.addAgent(animal);
-        }
+    }
 
-        Environment.Cell predatorCorner = scenario == Scenario.HERBIVORE_FAMINE
-                ? new Environment.Cell(12, 18) : new Environment.Cell(34, 3);
-        for (int i = 0; i < 4; i++) {
-            int x = predatorCorner.x() + i % 2;
-            int y = predatorCorner.y() + i / 2;
-            Predator animal = scenario == Scenario.PREDATOR_FAMINE
-                    ? new Predator(x, y, LOW_ENERGY) : new Predator(x, y);
-            environment.addAgent(animal);
+    private static Predator createPredator(Environment environment, Scenario scenario, int x, int y) {
+        if (scenario == Scenario.BALANCED) {
+            return new Predator(x, y);
         }
+        int turnCost = scenario == Scenario.PREDATOR_FAMINE ? SCARCE_PREY_TURN_COST : Predator.TURN_COST;
+        int minimumPrey = scenario == Scenario.HERBIVORE_FAMINE ? 1 : Predator.MIN_PREY;
+        return new Predator(x, y, 100 + environment.randomIndex(41), turnCost, minimumPrey);
     }
 
     public enum Scenario {
-        BALANCED("balanced", "Равновесие"),
-        PREDATOR_FAMINE("predators", "Вымирают хищники"),
-        HERBIVORE_FAMINE("herbivores", "Вымирают травоядные"),
-        DROUGHT("plants", "Вымирают растения");
+        BALANCED("balanced", "Равновесие", 300, 60, 10),
+        PREDATOR_FAMINE("predators", "Вымирают хищники", 135, 14, 8),
+        HERBIVORE_FAMINE("herbivores", "Вымирают травоядные", 65, 50, 25),
+        DROUGHT("plants", "Вымирают растения", 160, 44, 7);
 
         private final String key;
         private final String title;
+        private final int plants;
+        private final int herbivores;
+        private final int predators;
 
-        Scenario(String key, String title) {
+        Scenario(String key, String title, int plants, int herbivores, int predators) {
             this.key = key;
             this.title = title;
+            this.plants = plants;
+            this.herbivores = herbivores;
+            this.predators = predators;
         }
 
         public static Scenario fromKey(String key) {

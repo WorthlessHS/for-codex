@@ -7,15 +7,15 @@ public class ConsoleMain {
                 runInteractive(Simulation.Scenario.BALANCED);
             } else if (args.length == 2 && args[0].equals("--scenario")) {
                 runInteractive(Simulation.Scenario.fromKey(args[1]));
-            } else if ((args.length == 3 || args.length == 4) && args[0].equals("--batch")) {
-                Simulation.Scenario scenario = args.length == 4
-                        ? Simulation.Scenario.fromKey(args[3]) : Simulation.Scenario.BALANCED;
-                runBatch(Long.parseLong(args[1]), parseTurns(args[2]), scenario);
+            } else if ((args.length == 2 || args.length == 3) && args[0].equals("--batch")) {
+                Simulation.Scenario scenario = args.length == 3
+                        ? Simulation.Scenario.fromKey(args[2]) : Simulation.Scenario.BALANCED;
+                runBatch(parseTurns(args[1]), scenario);
             } else {
-                System.err.println("Запуск: ConsoleMain [--scenario сценарий] или ConsoleMain --batch seed ходы [сценарий]");
+                System.err.println("Запуск — ConsoleMain [--scenario сценарий] или ConsoleMain --batch ходы [сценарий]");
             }
         } catch (NumberFormatException ex) {
-            System.err.println("Ошибка ввода. Укажите целочисленный seed и число ходов.");
+            System.err.println("Ошибка ввода. Укажите целое число ходов.");
         } catch (IllegalArgumentException ex) {
             System.err.println(ex.getMessage());
         }
@@ -23,7 +23,7 @@ public class ConsoleMain {
 
     private static void runInteractive(Simulation.Scenario scenario) {
         try (Scanner scanner = new Scanner(System.in)) {
-            Environment environment = Simulation.create(scenario, Simulation.DEFAULT_SEED);
+            Environment environment = Simulation.create(scenario);
             System.out.println("Искусственная жизнь · " + scenario);
             System.out.println("Р — растение, Т — травоядное, Х — хищник, . — пустая клетка");
             printField(environment);
@@ -49,8 +49,8 @@ public class ConsoleMain {
         }
     }
 
-    private static void runBatch(long seed, int turns, Simulation.Scenario scenario) {
-        Environment environment = Simulation.create(scenario, seed);
+    private static void runBatch(int turns, Simulation.Scenario scenario) {
+        Environment environment = Simulation.create(scenario);
         System.out.println("Сценарий · " + scenario);
         boolean extinctionReported = false;
         while (environment.getTurn() < turns && !environment.population().isEmpty()) {
@@ -94,7 +94,6 @@ public class ConsoleMain {
     }
 
     private static void printStats(Environment environment) {
-        System.out.printf("Seed %d · Ход %d · %s%n",
-                environment.getSeed(), environment.getTurn(), environment.population());
+        System.out.printf("Ход %d · %s%n", environment.getTurn(), environment.population());
     }
 }

@@ -13,7 +13,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
@@ -34,7 +33,6 @@ public class Main extends Application {
     private static final Color GRID_SECTION_COLOR = Color.web("#C6CCBC");
     private static final PseudoClass EXTINCT = PseudoClass.getPseudoClass("extinct");
 
-    private final TextField seedInput = new TextField(String.valueOf(Simulation.DEFAULT_SEED));
     private final TextField turnsInput = new TextField("100");
     private final ComboBox<Integer> delayInput = new ComboBox<>();
     private final ComboBox<Simulation.Scenario> scenarioInput = new ComboBox<>();
@@ -49,7 +47,6 @@ public class Main extends Application {
     private final Canvas field = new Canvas(Simulation.WIDTH * CELL_SIZE, Simulation.HEIGHT * CELL_SIZE);
 
     private Environment environment;
-    private Simulation.Scenario scenario = Simulation.Scenario.BALANCED;
     private Timeline timeline;
     private int remainingTurns;
     private Image plantImage;
@@ -58,7 +55,7 @@ public class Main extends Application {
 
     @Override
     public void start(Stage stage) {
-        environment = Simulation.create(Simulation.DEFAULT_SEED);
+        environment = Simulation.create(Simulation.Scenario.BALANCED);
         plantImage = loadImage("clover");
         herbivoreImage = loadImage("hare");
         predatorImage = loadImage("fox");
@@ -121,17 +118,17 @@ public class Main extends Application {
     private VBox createControls() {
         Label heading = new Label("Управление");
         heading.getStyleClass().add("panel-heading");
-        seedInput.setPrefColumnCount(7);
-        seedInput.setTooltip(new Tooltip("Одинаковые сценарий и seed повторяют весь ход симуляции. "
-                + "Измените число для другого прогона."));
         turnsInput.setPrefColumnCount(5);
         delayInput.getItems().addAll(20, 50, 100, 250, 500);
         delayInput.setValue(50);
         delayInput.setMaxWidth(Double.MAX_VALUE);
         scenarioInput.getItems().setAll(Simulation.Scenario.values());
-        scenarioInput.setValue(scenario);
+        scenarioInput.setValue(Simulation.Scenario.BALANCED);
         scenarioInput.setMaxWidth(Double.MAX_VALUE);
-        scenarioInput.setOnAction(event -> reset());
+        scenarioInput.setOnAction(event -> {
+            turnsInput.setText(scenarioInput.getValue() == Simulation.Scenario.BALANCED ? "100" : "500");
+            reset();
+        });
         Label scenarioLabel = new Label("Сценарий");
         scenarioLabel.setLabelFor(scenarioInput);
         VBox scenarioSetting = new VBox(4, scenarioLabel, scenarioInput);
@@ -139,7 +136,6 @@ public class Main extends Application {
         stepButton.setOnAction(event -> advance());
         runButton.setOnAction(event -> toggleRun());
         resetButton.setOnAction(event -> reset());
-        seedInput.setOnAction(event -> reset());
         turnsInput.setOnAction(event -> toggleRun());
         runButton.getStyleClass().add("primary");
         stepButton.setMaxWidth(Double.MAX_VALUE);
@@ -154,12 +150,9 @@ public class Main extends Application {
         turnsInput.setAccessibleText("Количество ходов в серии");
         Label delayLabel = new Label("Интервал, мс");
         delayLabel.setLabelFor(delayInput);
-        Label seedLabel = new Label("Seed");
-        seedLabel.setLabelFor(seedInput);
         GridPane settings = new GridPane(12, 8);
         settings.addRow(0, turnsLabel, turnsInput);
         settings.addRow(1, delayLabel, delayInput);
-        settings.addRow(2, seedLabel, seedInput);
         GridPane.setHgrow(turnsInput, Priority.ALWAYS);
 
         VBox panel = new VBox(12, heading, scenarioSetting, actions, settings, resetButton);
@@ -216,18 +209,9 @@ public class Main extends Application {
     }
 
     private void reset() {
-        try {
-            long seed = Long.parseLong(seedInput.getText().strip());
-            stopRun("");
-            scenario = scenarioInput.getValue();
-            environment = Simulation.create(scenario, seed);
-            render(environment.population());
-        } catch (NumberFormatException ex) {
-            if (scenarioInput.getValue() != scenario) {
-                scenarioInput.setValue(scenario);
-            }
-            statusLabel.setText("Seed должен быть целым числом.");
-        }
+        stopRun("");
+        environment = Simulation.create(scenarioInput.getValue());
+        render(environment.population());
     }
 
     private void stopRun(String message) {
@@ -288,7 +272,7 @@ public class Main extends Application {
         updatePopulationLabel(herbivoresLabel, population.herbivores());
         updatePopulationLabel(predatorsLabel, population.predators());
         String state = population.allPresent() ? "Все три вида присутствуют." : extinctionMessage(population);
-        statusLabel.setText("Seed " + environment.getSeed() + " · " + state);
+        statusLabel.setText(state);
         updateControls();
     }
 

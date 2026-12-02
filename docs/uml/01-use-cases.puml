@@ -5,7 +5,7 @@ left to right direction
 actor "Пользователь" as User
 rectangle "Искусственная жизнь" {
     usecase "Выбрать сценарий" as Scenario
-    usecase "Начать новый\nзапуск по seed" as Reset
+    usecase "Начать новый запуск" as Reset
     usecase "Выполнить один ход" as Step
     usecase "Выполнить серию ходов" as Run
     usecase "Приостановить серию" as Pause
