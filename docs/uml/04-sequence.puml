@@ -1,0 +1,34 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+actor "Пользователь" as U
+participant "Main\n(JavaFX)" as UI
+participant "Environment" as E
+participant "agent: Agent" as A
+U -> UI : «Один ход»
+UI -> E : nextTurn()
+activate E
+E -> E : создать и перемешать снимок агентов
+loop Для каждого агента снимка
+    alt Агент находится на поле
+        E -> A : act(this)
+        activate A
+        opt Перемещение, поедание или рождение
+            A -> E : moveAgent / consume / addAgent
+        end
+        A --> E
+        deactivate A
+        opt Энергия равна нулю или ниже
+            E -> E : очистить клетку агента
+        end
+    end
+end
+E --> UI
+deactivate E
+UI -> E : population()
+E --> UI : Population
+opt Впервые исчез один из видов
+    UI -> UI : остановить серию и выделить нулевой счётчик
+end
+UI --> U : новое состояние поля и счётчиков
+@enduml

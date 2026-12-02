@@ -1,0 +1,22 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+left to right direction
+actor "Пользователь" as User
+rectangle "Искусственная жизнь" {
+    usecase "Выбрать сценарий" as Scenario
+    usecase "Начать новый\nзапуск по seed" as Reset
+    usecase "Выполнить один ход" as Step
+    usecase "Выполнить серию ходов" as Run
+    usecase "Приостановить серию" as Pause
+    usecase "Просмотреть поле\nи численность видов" as View
+}
+User --> Scenario
+User --> Reset
+User --> Step
+User --> Run
+User --> Pause
+User --> View
+Pause ..> Run : <<extend>>
+Scenario ..> Reset : <<include>>
+@enduml

@@ -1,0 +1,18 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+top to bottom direction
+component "Консольный интерфейс\nConsoleMain" as Console
+component "Оконный интерфейс\nMain" as Window
+component "Ядро симуляции\nSimulation, Scenario, Environment, Agent" as Model
+component "JavaFX Controls" as JavaFX
+package "Ресурсы" {
+    artifact "style.css" as CSS
+    artifact "images/*.png" as Images
+}
+Console ..> Model
+Window ..> Model
+Window ..> JavaFX
+Window ..> CSS
+Window ..> Images
+@enduml

@@ -1,0 +1,90 @@
+.root {
+    -fx-background-color: #F7F6EE;
+    -fx-font-family: "System";
+    -fx-font-size: 13px;
+}
+.label {
+    -fx-text-fill: #24352D;
+}
+.page-title {
+    -fx-font-family: "Serif";
+    -fx-font-size: 35px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1B3B30;
+}
+.turn-counter {
+    -fx-background-color: #E5EEE2;
+    -fx-background-radius: 20;
+    -fx-padding: 7 15;
+    -fx-font-weight: bold;
+    -fx-text-fill: #294D3D;
+}
+.board, .panel {
+    -fx-background-color: #FFFDF7;
+    -fx-background-radius: 13;
+    -fx-border-color: #D8DDCE;
+    -fx-border-radius: 13;
+}
+.board {
+    -fx-padding: 10;
+}
+.panel {
+    -fx-padding: 15;
+}
+.panel-heading {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 3 0;
+}
+.secondary {
+    -fx-text-fill: #54645B;
+    -fx-font-size: 12px;
+}
+.population-row {
+    -fx-background-radius: 7;
+    -fx-padding: 4 9 4 5;
+}
+.population-row.plants {
+    -fx-background-color: #EAF3E7;
+}
+.population-row.herbivores {
+    -fx-background-color: #ECEFFA;
+}
+.population-row.predators {
+    -fx-background-color: #F9EFE3;
+}
+.population-count {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+.population-count:extinct {
+    -fx-text-fill: #A53825;
+}
+.button, .combo-box, .text-field {
+    -fx-background-color: #F3F4EC;
+    -fx-background-radius: 7;
+    -fx-border-color: #D2DACB;
+    -fx-border-radius: 7;
+    -fx-text-fill: #24352D;
+}
+.button {
+    -fx-padding: 7 10;
+    -fx-font-weight: bold;
+}
+.button:hover {
+    -fx-background-color: #E6EDE2;
+}
+.button.primary {
+    -fx-background-color: #315343;
+    -fx-border-color: #315343;
+    -fx-text-fill: #FFFFFF;
+}
+.button.primary:hover {
+    -fx-background-color: #416852;
+}
+.button:focused, .text-field:focused, .combo-box:focused {
+    -fx-border-color: #528369;
+}
+.combo-box > .list-cell {
+    -fx-text-fill: #24352D;
+}

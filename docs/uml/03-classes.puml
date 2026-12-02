@@ -1,0 +1,50 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+class Simulation {
+    {static} +create(seed): Environment
+    {static} +create(scenario, seed): Environment
+}
+enum "Simulation.Scenario" as Scenario {
+    BALANCED
+    PREDATOR_FAMINE
+    HERBIVORE_FAMINE
+    DROUGHT
+}
+class Environment {
+    -grid: Agent[][]
+    -turn: int
+    +addAgent(agent): boolean
+    +nextTurn(): void
+    +population(): Population
+    ~moveAgent(agent, x, y): boolean
+    ~consume(animal, food): boolean
+}
+abstract class Agent {
+    -x, y: int
+    #energy: int
+    {abstract} +act(environment): void
+    {abstract} #createChild(x, y): Agent
+    #reproduce(environment, threshold): void
+    +isDead(): boolean
+}
+abstract class Animal {
+    {static} #VISION_RADIUS: int
+    #see(environment, type): Agent
+    #lookForFood(environment, food, mealEnergy): void
+}
+class Plant {
+    -growth: int
+}
+class Herbivore
+class Predator
+Environment "1" o-- "0..*" Agent : хранит в клетках
+Simulation ..> Environment : создаёт
+Simulation ..> Scenario : выбирает условия
+Agent <|-- Animal
+Agent <|-- Plant
+Animal <|-- Herbivore
+Animal <|-- Predator
+@enduml
