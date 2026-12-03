@@ -87,7 +87,58 @@ final class QTrainer {
                 progress.accept(new Progress(completed, successes, successes == 0 ? null : bestScore));
             }
         }
-        return new Result(true, episodes, successes, successes == 0 ? 0 : bestScore, best);
+        if (successes == 0) return new Result(true, episodes, 0, 0, best);
+        return polishRoute(maze, rewards, episodes, successes, best, cancelled);
+    }
+
+    static Result polishRoute(Maze maze, Rewards rewards, int episodes, int successes,
+                              Direction[] route, BooleanSupplier cancelled) {
+        MazeRun replay = new MazeRun(maze, rewards);
+        int[] cells = new int[route.length + 1];
+        long[] travelCost = new long[cells.length];
+        int[] waterVisits = new int[maze.size()];
+        int[] removedVisits = new int[maze.size()];
+        int[] lastOccurrence = new int[maze.size()];
+        boolean shortened;
+        do {
+            if (cancelled.getAsBoolean()) throw new CancellationException();
+            shortened = false;
+            replay.reset();
+            Arrays.fill(waterVisits, 0);
+            cells[0] = replay.cell();
+            lastOccurrence[cells[0]] = 0;
+            for (int i = 0; i < route.length; i++) {
+                MazeRun.Step step = replay.step(route[i]);
+                cells[i + 1] = step.to();
+                lastOccurrence[step.to()] = i + 1;
+                boolean water = step.from() != step.to() && maze.tile(step.to()) == Tile.WATER;
+                if (water) waterVisits[step.to()]++;
+                int cost = step.event() == MazeRun.Event.DRINK ? Rewards.MOVE : step.reward();
+                travelCost[i + 1] = travelCost[i] + cost;
+            }
+
+            for (int from = 0; from < route.length && !shortened; from++) {
+                if ((from & 63) == 0 && cancelled.getAsBoolean()) throw new CancellationException();
+                int last = lastOccurrence[cells[from]];
+                long lostWater = 0;
+                for (int to = from + 1; to <= last; to++) {
+                    int cell = cells[to];
+                    if (cell != cells[to - 1] && waterVisits[cell] > 0
+                            && ++removedVisits[cell] == waterVisits[cell]) {
+                        lostWater += (long) rewards.water() - Rewards.MOVE;
+                    }
+                    if (cell == cells[from] && travelCost[from] - travelCost[to] >= lostWater) {
+                        System.arraycopy(route, to, route, from, route.length - to);
+                        route = Arrays.copyOf(route, route.length - (to - from));
+                        shortened = true;
+                        break;
+                    }
+                }
+                // Сбрасываем только клетки, посещённые в проверенном отрезке.
+                for (int i = from + 1; i <= last; i++) removedVisits[cells[i]] = 0;
+            }
+        } while (shortened);
+        return new Result(true, episodes, successes, replay.score(), route);
     }
 
     private int pickBestAction(double[] table, int cell, SplittableRandom random) {
