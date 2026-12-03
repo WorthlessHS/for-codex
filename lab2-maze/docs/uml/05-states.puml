@@ -7,21 +7,21 @@ skinparam ArrowColor #536764
 hide empty description
 state "Готов к обучению" as Idle
 state "Идёт обучение" as Training
-state "Маршрут доступен" as Ready
+state "Доступен просмотр" as Ready
 state "Автопросмотр" as Playing
 state "Пауза или пошаговый просмотр" as Paused
 state "Просмотр завершён" as Complete
 [*] --> Idle
 Idle --> Training : Обучить
-Training --> Idle : Нет маршрута / остановка
-Training --> Ready : Успешный результат
-Ready --> Playing : Показать маршрут
+Training --> Idle : Цель недостижима / остановка
+Training --> Ready : Сохранён эпизод
+Ready --> Playing : Показать маршрут или попытку
 Ready --> Paused : Шаг
 Playing --> Paused : Пауза
 Paused --> Playing : Продолжить
 Paused --> Paused : Шаг [остались действия]
-Playing --> Complete : Сыр достигнут
-Paused --> Complete : Шаг [достигнут сыр]
+Playing --> Complete : Последний записанный ход
+Paused --> Complete : Шаг [запись закончилась]
 Complete --> Playing : Показать заново
 Paused --> Ready : На старт
 Playing --> Ready : На старт

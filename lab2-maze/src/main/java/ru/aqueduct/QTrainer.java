@@ -13,29 +13,35 @@ final class QTrainer {
     private static final int ACTIONS = DIRECTIONS.length;
     private static final double ALPHA = 0.22;
     private static final double GAMMA = 0.99;
-    private static final double DISTANCE_WEIGHT = 2.4;
 
     record Progress(int completed, int successes, Long bestScore) {}
-    record Result(boolean reachable, int completed, int successes, long score, Direction[] actions) {
+    record Result(boolean reachable, int completed, int successes, long score, Direction[] actions,
+                  Direction[] lastAttempt) {
+        Result(boolean reachable, int completed, int successes, long score, Direction[] actions) {
+            this(reachable, completed, successes, score, actions, new Direction[0]);
+        }
+
         boolean hasRoute() { return actions.length > 0; }
     }
 
     Result train(Maze maze, Rewards rewards, int episodes, long seed,
                  Consumer<Progress> progress, BooleanSupplier cancelled) {
-        int[] distance = distancesToGoal(maze);
-        if (distance[maze.start()] < 0) return new Result(false, 0, 0, 0, new Direction[0]);
+        int shortestDistance = distancesToGoal(maze)[maze.start()];
+        if (shortestDistance < 0) return new Result(false, 0, 0, 0, new Direction[0]);
 
-        int stepLimit = Math.max(distance[maze.start()] * 3 + 32, Math.min(7_000, maze.size() * 8));
+        int stepLimit = Math.max(shortestDistance * 3 + 32, Math.min(7_000, maze.size() * 8));
         double[] table = new double[maze.size() * ACTIONS];
         SplittableRandom random = new SplittableRandom(seed);
         MazeRun run = new MazeRun(maze, rewards);
         Direction[] history = new Direction[stepLimit];
+        Direction[] lastAttempt = new Direction[stepLimit];
         int[] pathCells = new int[stepLimit + 1];
         long[] pathScores = new long[stepLimit + 1];
         int[] lastVisit = new int[maze.size()];
         Direction[] best = new Direction[0];
         long bestScore = Long.MIN_VALUE;
         int successes = 0;
+        int lastSteps = 0;
         int progressInterval = Math.max(1, episodes / 80);
 
         for (int episode = 0; episode < episodes; episode++) {
@@ -45,7 +51,8 @@ final class QTrainer {
             lastVisit[run.cell()] = 0;
             int pathLength = 0;
             int lastDrink = 0;
-            double fraction = (episode + 1.0) / episodes;
+            boolean finalEpisode = episode == episodes - 1;
+            double fraction = episode / (double) Math.max(1, episodes - 1);
             double epsilon = 0.04 + 0.48 * (1.0 - fraction) * (1.0 - fraction);
             int steps = 0;
             while (!run.finished() && steps < stepLimit) {
@@ -55,6 +62,7 @@ final class QTrainer {
                     ? random.nextInt(ACTIONS) : pickBestAction(table, from, random);
                 Direction direction = DIRECTIONS[action];
                 MazeRun.Step transition = run.step(direction);
+                if (finalEpisode) lastAttempt[steps] = direction;
                 steps++;
 
                 int to = transition.to();
@@ -71,11 +79,11 @@ final class QTrainer {
                         lastVisit[pathCells[pathLength--]] = -1;
                     }
                 }
-                double shapedReward = transition.reward() + DISTANCE_WEIGHT * (distance[from] - distance[to]);
                 double future = run.finished() ? 0 : maxQ(table, to);
                 int index = from * ACTIONS + action;
-                table[index] += ALPHA * (shapedReward + GAMMA * future - table[index]);
+                table[index] += ALPHA * (transition.reward() + GAMMA * future - table[index]);
             }
+            if (finalEpisode) lastSteps = steps;
             if (run.finished()) {
                 successes++;
                 long score = pathScores[pathLength];
@@ -89,9 +97,11 @@ final class QTrainer {
                 progress.accept(new Progress(completed, successes, successes == 0 ? null : bestScore));
             }
         }
-        if (successes == 0) return new Result(true, episodes, 0, 0, best);
+        Direction[] recorded = Arrays.copyOf(lastAttempt, lastSteps);
+        if (successes == 0) return new Result(true, episodes, 0, 0, best, recorded);
         Result route = polishRoute(maze, rewards, episodes, successes, best, cancelled);
-        return addWaterDetours(maze, rewards, route, cancelled);
+        Result improved = addWaterDetours(maze, rewards, route, cancelled);
+        return new Result(true, episodes, successes, improved.score(), improved.actions(), recorded);
     }
 
     private record DetourCell(int cell, long cost) {}

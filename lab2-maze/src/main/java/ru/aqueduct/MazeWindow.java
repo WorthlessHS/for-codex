@@ -42,7 +42,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
 public final class MazeWindow extends JFrame {
-    private static final String VERSION = "1.1";
+    private static final String VERSION = "1.2";
     private static final Color BG = new Color(0x10191B);
     private static final Color CARD = new Color(0x19272A);
     private static final Color LINE = new Color(0x354849);
@@ -84,6 +84,7 @@ public final class MazeWindow extends JFrame {
     private final JProgressBar progress = new JProgressBar();
     private final JButton train = button("Обучить", true, this::toggleTraining);
     private final JButton play = button("Показать маршрут", true, this::togglePlay);
+    private final JToggleButton attemptView = new JToggleButton("Последняя попытка");
     private final JButton step = button("Шаг", false, this::advanceReplay);
     private final JButton reset = button("На старт", false, () -> {
         resetRun();
@@ -95,6 +96,8 @@ public final class MazeWindow extends JFrame {
     private int cursor;
     private boolean replay;
     private Direction[] route = new Direction[0];
+    private Direction[] optimizedRoute = new Direction[0];
+    private Direction[] lastAttempt = new Direction[0];
     private SwingWorker<QTrainer.Result, QTrainer.Progress> worker;
 
     public MazeWindow() {
@@ -229,6 +232,14 @@ public final class MazeWindow extends JFrame {
         side.add(Box.createVerticalStrut(9));
 
         JPanel view = card("Просмотр");
+        styleButton(attemptView, false);
+        attemptView.setToolTipText("Показать все фактические ходы последнего эпизода");
+        attemptView.addActionListener(event -> {
+            route = attemptView.isSelected() ? lastAttempt : optimizedRoute;
+            resetRun();
+        });
+        view.add(grid(1, attemptView));
+        view.add(Box.createVerticalStrut(5));
         view.add(grid(1, play));
         view.add(Box.createVerticalStrut(5));
         view.add(grid(2, step, reset));
@@ -362,16 +373,21 @@ public final class MazeWindow extends JFrame {
                 worker = null;
                 try {
                     QTrainer.Result result = get();
-                    route = result.actions();
+                    optimizedRoute = result.actions();
+                    lastAttempt = result.lastAttempt();
+                    attemptView.setSelected(lastAttempt.length > 0 && (count == 1 || !result.hasRoute()));
+                    route = attemptView.isSelected() ? lastAttempt : optimizedRoute;
                     progress.setValue(result.completed());
                     progressText.setText("%d / %d    ·    успехов %d".formatted(
                         result.completed(), count, result.successes()));
                     if (!result.reachable()) {
                         message("Сыр недостижим. Соедините старт и цель проходами.", true);
+                    } else if (result.hasRoute() && attemptView.isSelected()) {
+                        message("Сыр найден в первой попытке · %d фактических ходов.".formatted(lastAttempt.length), false);
                     } else if (result.hasRoute()) {
-                        message("Найден маршрут: %d ходов, сумма %s.".formatted(route.length, signed(result.score())), false);
+                        message("Маршрут после обработки · %d ходов · сумма %s".formatted(route.length, signed(result.score())), false);
                     } else {
-                        message("Мышь не нашла сыр за заданное число эпизодов.", true);
+                        message("Мышь не нашла сыр. Доступен просмотр последней попытки.", true);
                     }
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -396,6 +412,9 @@ public final class MazeWindow extends JFrame {
             current.cancel(true);
         }
         route = new Direction[0];
+        optimizedRoute = route;
+        lastAttempt = route;
+        attemptView.setSelected(false);
         progress.setValue(0);
         progressText.setText("Ожидает запуска");
         resetRun();
@@ -413,7 +432,7 @@ public final class MazeWindow extends JFrame {
         drinks.setText("0");
         feedback.setText("На старте");
         feedback.setForeground(TEXT);
-        message(route.length > 0 ? "Маршрут готов к просмотру." : "Измените поле или начните обучение.", false);
+        message(route.length > 0 ? replayLabel() + " · готово к просмотру." : "Измените поле или начните обучение.", false);
         updateButtons();
     }
 
@@ -430,7 +449,7 @@ public final class MazeWindow extends JFrame {
             message("Пауза · ход " + cursor + " из " + route.length, false);
         } else {
             startReplayIfNeeded();
-            message("Воспроизведение маршрута…", false);
+            message(replayLabel() + " · воспроизведение…", false);
             timer.start();
         }
         updateButtons();
@@ -442,11 +461,16 @@ public final class MazeWindow extends JFrame {
         displayStep(run.step(route[cursor++]));
         if (cursor == route.length) {
             timer.stop();
-            message("Сыр найден · итоговая сумма " + signed(run.score()) + ".", false);
+            String outcome = run.finished() ? "Сыр найден" : "Лимит ходов исчерпан";
+            message(replayLabel() + " · " + outcome + " · сумма " + signed(run.score()), false);
         } else {
-            message("Маршрут · ход " + cursor + " из " + route.length, false);
+            message(replayLabel() + " · ход " + cursor + " из " + route.length, false);
         }
         updateButtons();
+    }
+
+    private String replayLabel() {
+        return attemptView.isSelected() ? "Последняя попытка" : "Маршрут после обработки";
     }
 
     private void displayStep(MazeRun.Step transition) {
@@ -468,8 +492,10 @@ public final class MazeWindow extends JFrame {
     private void updateButtons() {
         train.setText(worker == null ? "Обучить" : "Остановить");
         boolean hasRoute = route.length > 0;
+        attemptView.setEnabled(optimizedRoute.length > 0 && lastAttempt.length > 0);
         play.setEnabled(hasRoute);
-        play.setText(timer.isRunning() ? "Пауза" : replay && cursor < route.length ? "Продолжить" : "Показать маршрут");
+        String show = attemptView.isSelected() ? "Показать попытку" : "Показать маршрут";
+        play.setText(timer.isRunning() ? "Пауза" : replay && cursor < route.length ? "Продолжить" : show);
         step.setEnabled(hasRoute && !timer.isRunning());
         reset.setEnabled(worker == null);
     }

@@ -24,6 +24,7 @@ class QTrainer {
 class "QTrainer.Result" as Result <<record>> {
   + score : long
   + actions : Direction[]
+  + lastAttempt : Direction[]
 }
 class MazeRun {
   - cell : int
