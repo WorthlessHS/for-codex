@@ -28,6 +28,9 @@ final class QTrainer {
         SplittableRandom random = new SplittableRandom(seed);
         MazeRun run = new MazeRun(maze, rewards);
         Direction[] history = new Direction[stepLimit];
+        int[] pathCells = new int[stepLimit + 1];
+        long[] pathScores = new long[stepLimit + 1];
+        int[] lastVisit = new int[maze.size()];
         Direction[] best = new Direction[0];
         long bestScore = Long.MIN_VALUE;
         int successes = 0;
@@ -35,6 +38,11 @@ final class QTrainer {
 
         for (int episode = 0; episode < episodes; episode++) {
             run.reset();
+            Arrays.fill(lastVisit, -1);
+            pathCells[0] = run.cell();
+            lastVisit[run.cell()] = 0;
+            int pathLength = 0;
+            int lastDrink = 0;
             double fraction = (episode + 1.0) / episodes;
             double epsilon = 0.04 + 0.48 * (1.0 - fraction) * (1.0 - fraction);
             int steps = 0;
@@ -45,9 +53,22 @@ final class QTrainer {
                     ? random.nextInt(ACTIONS) : pickBestAction(table, from, random);
                 Direction direction = DIRECTIONS[action];
                 MazeRun.Step transition = run.step(direction);
-                history[steps++] = direction;
+                steps++;
 
                 int to = transition.to();
+                int previous = lastVisit[to];
+                // Сохраняем обходы за водой и убираем циклы, в которых вода не была собрана.
+                if (transition.event() == MazeRun.Event.DRINK || previous < lastDrink) {
+                    history[pathLength] = direction;
+                    pathScores[pathLength + 1] = pathScores[pathLength] + transition.reward();
+                    pathCells[++pathLength] = to;
+                    lastVisit[to] = pathLength;
+                    if (transition.event() == MazeRun.Event.DRINK) lastDrink = pathLength;
+                } else {
+                    while (pathLength > previous) {
+                        lastVisit[pathCells[pathLength--]] = -1;
+                    }
+                }
                 double shapedReward = transition.reward() + DISTANCE_WEIGHT * (distance[from] - distance[to]);
                 double future = run.finished() ? 0 : maxQ(table, to);
                 int index = from * ACTIONS + action;
@@ -55,9 +76,10 @@ final class QTrainer {
             }
             if (run.finished()) {
                 successes++;
-                if (run.score() > bestScore || (run.score() == bestScore && steps < best.length)) {
-                    bestScore = run.score();
-                    best = Arrays.copyOf(history, steps);
+                long score = pathScores[pathLength];
+                if (score > bestScore || (score == bestScore && pathLength < best.length)) {
+                    bestScore = score;
+                    best = Arrays.copyOf(history, pathLength);
                 }
             }
             int completed = episode + 1;
