@@ -1,6 +1,8 @@
 package ru.aqueduct;
 
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.PriorityQueue;
 import java.util.SplittableRandom;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
@@ -88,7 +90,82 @@ final class QTrainer {
             }
         }
         if (successes == 0) return new Result(true, episodes, 0, 0, best);
-        return polishRoute(maze, rewards, episodes, successes, best, cancelled);
+        Result route = polishRoute(maze, rewards, episodes, successes, best, cancelled);
+        return addWaterDetour(maze, rewards, route, cancelled);
+    }
+
+    private record DetourCell(int cell, long cost) {}
+
+    static Result addWaterDetour(Maze maze, Rewards rewards, Result route, BooleanSupplier cancelled) {
+        MazeRun replay = new MazeRun(maze, rewards);
+        int[] insertion = new int[maze.size()];
+        Arrays.fill(insertion, -1);
+        long[] costs = new long[maze.size()];
+        Arrays.fill(costs, Long.MAX_VALUE);
+        Direction[] incoming = new Direction[maze.size()];
+        var queue = new PriorityQueue<>(Comparator.comparingLong(DetourCell::cost));
+        for (int i = 0; i < route.actions().length; i++) {
+            int cell = replay.cell();
+            if (insertion[cell] < 0) {
+                insertion[cell] = i;
+                costs[cell] = 0;
+                queue.add(new DetourCell(cell, 0));
+            }
+            replay.step(route.actions()[i]);
+        }
+
+        long waterBonus = (long) rewards.water() - Rewards.MOVE;
+        while (!queue.isEmpty()) {
+            if (cancelled.getAsBoolean()) throw new CancellationException();
+            DetourCell current = queue.remove();
+            int cell = current.cell();
+            if (current.cost() >= waterBonus) break;
+            if (current.cost() != costs[cell]) continue;
+            if (maze.tile(cell) == Tile.WATER && !replay.consumed(cell)) {
+                return insertDetour(maze, rewards, route, insertion, incoming, cell, cancelled);
+            }
+            for (Direction direction : DIRECTIONS) {
+                int next = maze.neighbor(cell, direction);
+                if (next < 0 || next == maze.goal() || maze.tile(next) == Tile.WALL) continue;
+                long cost = current.cost() + entryCost(maze, rewards, cell) + entryCost(maze, rewards, next);
+                if (cost < costs[next]) {
+                    costs[next] = cost;
+                    incoming[next] = direction;
+                    queue.add(new DetourCell(next, cost));
+                }
+            }
+        }
+        return route;
+    }
+
+    private static int entryCost(Maze maze, Rewards rewards, int cell) {
+        return maze.tile(cell) == Tile.SHOCK ? rewards.shock() : -Rewards.MOVE;
+    }
+
+    private static Direction reverse(Direction direction) {
+        return DIRECTIONS[(direction.ordinal() + 2) % ACTIONS];
+    }
+
+    private static Result insertDetour(Maze maze, Rewards rewards, Result route,
+                                       int[] insertion, Direction[] incoming, int water,
+                                       BooleanSupplier cancelled) {
+        int start = water;
+        int length = 0;
+        while (incoming[start] != null) {
+            start = maze.neighbor(start, reverse(incoming[start]));
+            length++;
+        }
+        int offset = insertion[start];
+        Direction[] actions = Arrays.copyOf(route.actions(), route.actions().length + 2 * length);
+        System.arraycopy(route.actions(), offset, actions, offset + 2 * length, route.actions().length - offset);
+        int cell = water;
+        for (int i = 0; i < length; i++) {
+            Direction direction = incoming[cell];
+            actions[offset + length - 1 - i] = direction;
+            actions[offset + length + i] = reverse(direction);
+            cell = maze.neighbor(cell, reverse(direction));
+        }
+        return polishRoute(maze, rewards, route.completed(), route.successes(), actions, cancelled);
     }
 
     static Result polishRoute(Maze maze, Rewards rewards, int episodes, int successes,
