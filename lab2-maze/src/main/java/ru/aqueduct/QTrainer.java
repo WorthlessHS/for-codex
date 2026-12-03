@@ -91,18 +91,22 @@ final class QTrainer {
         }
         if (successes == 0) return new Result(true, episodes, 0, 0, best);
         Result route = polishRoute(maze, rewards, episodes, successes, best, cancelled);
-        return addWaterDetour(maze, rewards, route, cancelled);
+        return addWaterDetours(maze, rewards, route, cancelled);
     }
 
     private record DetourCell(int cell, long cost) {}
 
-    static Result addWaterDetour(Maze maze, Rewards rewards, Result route, BooleanSupplier cancelled) {
+    static Result addWaterDetours(Maze maze, Rewards rewards, Result route, BooleanSupplier cancelled) {
         MazeRun replay = new MazeRun(maze, rewards);
         int[] insertion = new int[maze.size()];
         Arrays.fill(insertion, -1);
         long[] costs = new long[maze.size()];
         Arrays.fill(costs, Long.MAX_VALUE);
         Direction[] incoming = new Direction[maze.size()];
+        int[] depth = new int[maze.size()];
+        int[] waterAt = new int[route.actions().length];
+        Arrays.fill(waterAt, -1);
+        int extraSteps = 0;
         var queue = new PriorityQueue<>(Comparator.comparingLong(DetourCell::cost));
         for (int i = 0; i < route.actions().length; i++) {
             int cell = replay.cell();
@@ -122,7 +126,11 @@ final class QTrainer {
             if (current.cost() >= waterBonus) break;
             if (current.cost() != costs[cell]) continue;
             if (maze.tile(cell) == Tile.WATER && !replay.consumed(cell)) {
-                return insertDetour(maze, rewards, route, insertion, incoming, cell, cancelled);
+                int offset = insertion[cell];
+                if (waterAt[offset] < 0) {
+                    waterAt[offset] = cell;
+                    extraSteps += 2 * depth[cell];
+                }
             }
             for (Direction direction : DIRECTIONS) {
                 int next = maze.neighbor(cell, direction);
@@ -131,11 +139,24 @@ final class QTrainer {
                 if (cost < costs[next]) {
                     costs[next] = cost;
                     incoming[next] = direction;
+                    insertion[next] = insertion[cell];
+                    depth[next] = depth[cell] + 1;
                     queue.add(new DetourCell(next, cost));
                 }
             }
         }
-        return route;
+        if (extraSteps == 0) return route;
+        Direction[] actions = new Direction[route.actions().length + extraSteps];
+        int offset = 0;
+        for (int i = 0; i < waterAt.length; i++) {
+            int water = waterAt[i];
+            if (water >= 0) {
+                writeDetour(maze, incoming, water, depth[water], actions, offset);
+                offset += 2 * depth[water];
+            }
+            actions[offset++] = route.actions()[i];
+        }
+        return polishRoute(maze, rewards, route.completed(), route.successes(), actions, cancelled);
     }
 
     private static int entryCost(Maze maze, Rewards rewards, int cell) {
@@ -146,18 +167,8 @@ final class QTrainer {
         return DIRECTIONS[(direction.ordinal() + 2) % ACTIONS];
     }
 
-    private static Result insertDetour(Maze maze, Rewards rewards, Result route,
-                                       int[] insertion, Direction[] incoming, int water,
-                                       BooleanSupplier cancelled) {
-        int start = water;
-        int length = 0;
-        while (incoming[start] != null) {
-            start = maze.neighbor(start, reverse(incoming[start]));
-            length++;
-        }
-        int offset = insertion[start];
-        Direction[] actions = Arrays.copyOf(route.actions(), route.actions().length + 2 * length);
-        System.arraycopy(route.actions(), offset, actions, offset + 2 * length, route.actions().length - offset);
+    private static void writeDetour(Maze maze, Direction[] incoming, int water, int length,
+                                    Direction[] actions, int offset) {
         int cell = water;
         for (int i = 0; i < length; i++) {
             Direction direction = incoming[cell];
@@ -165,7 +176,6 @@ final class QTrainer {
             actions[offset + length + i] = reverse(direction);
             cell = maze.neighbor(cell, reverse(direction));
         }
-        return polishRoute(maze, rewards, route.completed(), route.successes(), actions, cancelled);
     }
 
     static Result polishRoute(Maze maze, Rewards rewards, int episodes, int successes,

@@ -42,6 +42,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
 public final class MazeWindow extends JFrame {
+    private static final String VERSION = "1.1";
     private static final Color BG = new Color(0x10191B);
     private static final Color CARD = new Color(0x19272A);
     private static final Color LINE = new Color(0x354849);
@@ -97,7 +98,7 @@ public final class MazeWindow extends JFrame {
     private SwingWorker<QTrainer.Result, QTrainer.Progress> worker;
 
     public MazeWindow() {
-        super("Акведук · Мышь в лабиринте");
+        super("Акведук " + VERSION + " · Мышь в лабиринте");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(950, 690));
         setSize(1260, 820);
@@ -127,7 +128,7 @@ public final class MazeWindow extends JFrame {
         title.add(Box.createVerticalStrut(4));
         title.add(label("Мышь в лабиринте", MUTED, font(15, Font.PLAIN)));
         header.add(title, BorderLayout.WEST);
-        JLabel task = label("ЛАБОРАТОРНАЯ № 02    /    ЗАДАЧА 1.11", ACCENT, MONO);
+        JLabel task = label("ЛАБОРАТОРНАЯ № 02    /    ЗАДАЧА 1.11    /    V" + VERSION, ACCENT, MONO);
         header.add(task, BorderLayout.EAST);
         return header;
     }
